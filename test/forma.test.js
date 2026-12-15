@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { activeOn, availability, book, cancel, isLate, localNow, membershipUsage, monthEnd, visibleWeek } from '../lib/domain.js';
 import { mutate, snapshot } from '../lib/api.js';
-import { seed } from '../lib/seed.js';
+import { seed } from '../test-support/seed.js';
 
 const day = '2026-12-15';
 const now = { day:'2026-12-13', time:'17:00' };
@@ -196,7 +196,7 @@ test('local HTTP prototype supports all roles and persists accounts and training
     await exited;
   }
   async function start() {
-    child = spawn(process.execPath,['server.js'],{
+    child = spawn(process.execPath,['test-support/start-local.js'],{
       env:{ ...process.env, FORMA_PORT:'0', FORMA_DATA_DIR:dir }, stdio:['ignore','pipe','inherit']
     });
     const output = await Promise.race([

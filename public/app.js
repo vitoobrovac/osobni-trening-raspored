@@ -1,5 +1,4 @@
 const root = document.querySelector('#app');
-let demoRoles = [];
 const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
 let data, day, view = 'schedule', person = '', historyTab = 'upcoming', filter = 'all', staffFilter = 'all', weekGrid = true, monthCursor, toastTimer;
@@ -42,7 +41,7 @@ const monthEnd = value => {
   return d.toISOString().slice(0,10);
 };
 const name = user => user ? user.first + ' ' + user.last : 'Fitness centar';
-const initials = user => user ? escape(user.first[0] + user.last[0]) : 'F';
+const initials = user => user ? escape(user.first.slice(0,1) + user.last.slice(0,1)) : 'F';
 const findUser = id => id === data.user.id ? data.user : data.users.find(u => u.id === id) || data.archivedClients?.find(u => u.id === id);
 const staff = () => data.user.role !== 'client';
 const admin = () => data.user.role === 'admin';
@@ -86,11 +85,6 @@ function login() {
       <label>Lozinka<span class="password"><input name="password" type="password" autocomplete="current-password" placeholder="Unesite lozinku" required>${iconButton('eye','Prikaži lozinku','password')}</span></label>
       <p class="form-error" role="alert" hidden></p><button class="btn primary login-submit">Prijavi se ${icon('arrow',18)}</button>
     </form>
-    ${demoRoles.length ? `<div class="demo"><strong>Isprobajte demo račun</strong><div class="demo-roles">
-      ${demoRoles.includes('client') ? action('Klijent','demo','secondary','ana','user') : ''}
-      ${demoRoles.includes('trainer') ? action('Trener','demo','secondary','trener','users') : ''}
-      ${demoRoles.includes('admin') ? action('Administrator','demo','secondary','admin','settings') : ''}
-    </div></div>` : ''}
     </div><div class="login-foot studio-links">${studioLinks}</div></section>
     <aside class="login-image" aria-hidden="true"></aside>
     </main>`;
@@ -549,12 +543,6 @@ async function command(button) {
       person = '';
       if (value === 'clients') await refresh();
       return go(value);
-    case 'demo': {
-      const form = document.querySelector('#login-form');
-      form.elements.username.value = value;
-      form.elements.password.value = 'Forma123!';
-      return form.requestSubmit();
-    }
     case 'password': {
       const input = document.querySelector('[name=password]');
       input.type = input.type === 'password' ? 'text' : 'password';
@@ -763,7 +751,6 @@ document.addEventListener('submit', async event => {
   await run(key,body,form);
 });
 try {
-  demoRoles = (await api('config')).demoRoles || [];
   await refresh();
   render();
 } catch (error) {

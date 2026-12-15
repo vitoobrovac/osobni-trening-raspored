@@ -4,12 +4,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { apiHandler, sessionDuration } from './lib/http.js';
-import { localStore } from './lib/local-store.js';
 import { firestoreStore } from './lib/firestore-store.js';
 
-const directory = process.env.FORMA_DATA_DIR
-  ? pathToFileURL(resolve(process.env.FORMA_DATA_DIR) + '/')
-  : new URL('./data/',import.meta.url);
 const activeSessions = new Map();
 const sessions = {
   issue(user) {
@@ -37,18 +33,16 @@ const staticTypes = {
   '/icon-512.png': ['icon-512.png','image/png']
 };
 
-export async function startServer({ firestore, projectId = process.env.FORMA_FIRESTORE_PROJECT } = {}) {
-  const dataset = process.env.FORMA_DATASET || 'demo';
-  if ((firestore || projectId) && !['demo','studio'].includes(dataset)) throw new Error('Nepoznat Firestore prostor.');
-  if (!firestore && projectId) {
+export async function startServer({ firestore, store, projectId = process.env.FORMA_FIRESTORE_PROJECT || 'osobni-trening-raspored' } = {}) {
+  if (!store && !firestore) {
     const { Firestore } = await import('@google-cloud/firestore');
     firestore = new Firestore({projectId});
   }
-  const store = firestore ? firestoreStore(firestore,dataset) : localStore(directory);
+  store ||= firestoreStore(firestore,'studio');
   if (firestore) await store.checkConnection();
   const publicUrl = process.env.FORMA_PUBLIC_URL && new URL(process.env.FORMA_PUBLIC_URL);
   const api = apiHandler({store,sessions,secure:publicUrl?.protocol === 'https:',
-    origins:publicUrl ? [publicUrl.origin] : undefined,demo:!firestore || dataset === 'demo'});
+    origins:publicUrl ? [publicUrl.origin] : undefined});
   const server = createServer((req,res) => {
     const path = new URL(req.url,'http://localhost').pathname;
     const item = Object.hasOwn(staticTypes,path) && staticTypes[path];

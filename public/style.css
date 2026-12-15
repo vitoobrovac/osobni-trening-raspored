@@ -248,10 +248,6 @@ dialog::backdrop { background: #2d21167a; }
 .password input { padding-right: 47px; }
 .password button { position: absolute; right: 4px; top: 2px; height: calc(100% - 4px); min-height: 0; border: 0; }
 .form-stack .login-submit { justify-self: stretch; justify-content: space-between; }
-.demo { margin-top: 24px; padding: 13px; border: 1px solid var(--border); background: #faf7f1; border-radius: 12px; }
-.demo strong { display: block; margin-bottom: 8px; font-size: .91rem; }
-.demo-roles { display: flex; gap: 6px; flex-wrap: wrap; }
-.demo-roles .btn { padding-inline: 8px; }
 
 @media (max-width: 1080px) {
   .layout { grid-template-columns: 180px minmax(0,1fr); }

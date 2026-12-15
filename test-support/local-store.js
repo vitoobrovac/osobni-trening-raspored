@@ -1,6 +1,6 @@
 import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { seed, updateDemoSchedule } from './seed.js';
-import { reminders } from './domain.js';
+import { reminders } from '../lib/domain.js';
 
 export function localStore(directory) {
   const file = new URL('forma.json',directory);

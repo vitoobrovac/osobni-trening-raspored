@@ -1,22 +1,10 @@
 # Osobni trening
 
-Osobni trening je lokalni prototip za rezervacije treninga, članarine, praćenje napretka i bilješke nakon treninga. Sučelje je na hrvatskom i prilagođeno telefonima. Raspored se otvara u tjednoj mreži s mjesečnim odabirom datuma i može se prebaciti na dnevni popis.
+Osobni trening je aplikacija za rezervacije treninga, članarine, praćenje napretka i bilješke nakon treninga. Sučelje je na hrvatskom i prilagođeno telefonima. Raspored se otvara u tjednoj mreži s mjesečnim odabirom datuma i može se prebaciti na dnevni popis.
 
 ## Pokretanje u VS Codeu
 
-1. Instalirajte Node.js 20 ili noviji.
-2. U VS Codeu otvorite ovu mapu i pokrenite `node server.js` u terminalu.
-3. Otvorite [http://localhost:3000](http://localhost:3000).
-
-Nema paketa za instalaciju. Pri prvom pokretanju aplikacija upisuje izmišljene podatke u `data/forma.json`. Promjene se spremaju odmah i ostaju nakon ponovnog pokretanja. Za novu demonstraciju zaustavite poslužitelj i preimenujte tu datoteku kao sigurnosnu kopiju. Sljedeće pokretanje izradit će nove demo podatke s datumima blizu današnjeg dana.
-
-| Uloga | Korisničko ime | Lozinka |
-| --- | --- | --- |
-| Klijent | `ana` | `Forma123!` |
-| Trener | `trener` | `Forma123!` |
-| Administrator | `admin` | `Forma123!` |
-
-Na prijavi možete odabrati i istoimeni demo gumb. Za provjeru više uloga istodobno koristite različite profile preglednika ili običan i privatni prozor.
+Instalirajte Node.js 20 ili noviji i pokrenite `yarn install --frozen-lockfile`. Postavite Google Application Default Credentials s dozvolom za Firestore. Zatim pokrenite `node server.js` i otvorite [localhost:3000](http://localhost:3000). Prijavite se dodijeljenim korisničkim imenom i lozinkom.
 
 ## Isprobajte na telefonu
 
@@ -49,24 +37,11 @@ Aplikacija ima manifest za instalaciju. Instalacija na telefonu traži HTTPS i p
 
 Pokrenite `node --test`. Testovi provjeravaju rezervacije, članarine, rok otkazivanja, listu čekanja, ponavljanje, privatnost i spremanje nakon ponovnog pokretanja. Testovi koriste privremenu bazu.
 
-Poslužitelj koristi Node.js, a sučelje HTML, CSS i JavaScript. Lokalni način rada sprema podatke u JSON i koristi jedan proces. U oblaku podatke sprema Firestore. SMS i WhatsApp nisu povezani.
+## Firestore i hosting
 
-## Pokretanje s Firestoreom
+Aplikacija sprema korisnike, članarine i rezervacije u `forma/studio` projekta `osobni-trening-raspored`. Node.js provjerava hash lozinke i izdaje sesijski kolačić. Izmjene rezervacija obavlja u Firestore transakciji.
 
-Node.js provjerava korisničko ime i hash lozinke iz Firestorea te vraća sesijski kolačić. Rezervacije se zapisuju u Firestore transakcijom. Firestore pravila zadržavaju pristup podacima na poslužitelju.
-
-Za pristup stvarnom Firestoreu postavite Google Application Default Credentials s dozvolom za bazu. U lokalnom razvoju možete ih postaviti naredbom `gcloud auth application-default login`. Na Node.js hostingu koristite identitet poslužitelja ili konfigurirajte `GOOGLE_APPLICATION_CREDENTIALS` izvan repozitorija.
-
-```powershell
-yarn install --frozen-lockfile
-$env:FORMA_FIRESTORE_PROJECT = 'osobni-trening-raspored'
-$env:FORMA_DATASET = 'demo'
-node server.js
-```
-
-U `forma/demo` već su izmišljeni korisnici. Za stvarni rad koristi se odvojeni prostor `forma/studio`. Node.js hosting treba pokrenuti `node server.js`, postaviti `FORMA_HOST=0.0.0.0` i za HTTPS navesti javnu adresu u `FORMA_PUBLIC_URL`. Platforma može dodijeliti port varijablom `PORT`. Za lokalni način uklonite `FORMA_FIRESTORE_PROJECT`.
-
-Za provjeru rada s bazom pokrenite `firebase.cmd emulators:exec --project demo-forma --only firestore 'node --test test/firebase.test.js'`.
+Na javnom Node.js hostingu pokrenite `node server.js`, postavite `FORMA_HOST=0.0.0.0` i navedite HTTPS adresu u `FORMA_PUBLIC_URL`. Dodijelite poslužitelju pristup Firestoreu putem Google Application Default Credentials. Platforma može dodijeliti port varijablom `PORT`. Početno postavljanje praznog projekta radi naredba `yarn cloud:bootstrap PROJEKT` uz varijable `FORMA_ADMIN_USERNAME` i `FORMA_ADMIN_PASSWORD`.
 
 ## Prvi push na GitHub
 

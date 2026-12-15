@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { firestoreStore } from '../lib/firestore-store.js';
 
 
-import { seed } from '../lib/seed.js';
+import { seed } from '../test-support/seed.js';
 import { localNow, shift, weekday } from '../lib/domain.js';
 
 const projectId = process.env.GCLOUD_PROJECT || 'demo-forma';
@@ -18,11 +18,11 @@ test('Firestore emulator isolates demo data and enforces login and concurrent sl
 }, async () => {
   const { Firestore } = await import('@google-cloud/firestore');
   const firestore = new Firestore({projectId});
-  const dataset = 'demo';
+  const dataset = 'studio';
   const store = firestoreStore(firestore,dataset);
   await store.initialize(seed());
   assert.equal((await store.read()).users.filter(user => user.role === 'client').length,4);
-  await assert.rejects(() => firestoreStore(firestore,'studio').read(),/nije postavljen/);
+  await assert.rejects(() => firestoreStore(firestore,'demo').read(),/nije postavljen/);
   const server = spawn(process.execPath,['server.js'],{
     env:{...process.env,FORMA_FIRESTORE_PROJECT:projectId,FORMA_DATASET:dataset,FORMA_HOST:'127.0.0.1',FORMA_PORT:'0'},
     stdio:['ignore','pipe','inherit']
@@ -48,7 +48,7 @@ test('Firestore emulator isolates demo data and enforces login and concurrent sl
   try {
     assert.equal((await request('state')).status,401);
     const cookies = await Promise.all(['ana','maja','josip'].map(login));
-    const anonymous = await fetch(`http://${firestoreHost}/v1/projects/${projectId}/databases/(default)/documents/forma/demo`);
+    const anonymous = await fetch(`http://${firestoreHost}/v1/projects/${projectId}/databases/(default)/documents/forma/studio`);
     assert.equal(anonymous.status,403);
     const now = localNow();
     let day = shift(now.day,12);
@@ -68,4 +68,3 @@ test('Firestore emulator isolates demo data and enforces login and concurrent sl
     await firestore.terminate();
   }
 });
-
