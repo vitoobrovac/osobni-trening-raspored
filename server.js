@@ -25,21 +25,6 @@ const sessions = {
   },
   revoke(ticket) { activeSessions.delete(ticket); }
 };
-const projectId = process.env.FORMA_FIRESTORE_PROJECT;
-const dataset = process.env.FORMA_DATASET || 'demo';
-if (projectId && !['demo','studio'].includes(dataset)) throw new Error('Nepoznat Firestore prostor.');
-let store;
-if (projectId) {
-  const { Firestore } = await import('@google-cloud/firestore');
-  const firestore = new Firestore({projectId});
-  store = firestoreStore(firestore,dataset);
-  await store.checkConnection();
-} else {
-  store = localStore(directory);
-}
-const publicUrl = process.env.FORMA_PUBLIC_URL && new URL(process.env.FORMA_PUBLIC_URL);
-const api = apiHandler({store,sessions,secure:publicUrl?.protocol === 'https:',
-  origins:publicUrl ? [publicUrl.origin] : undefined,demo:!projectId || dataset === 'demo'});
 const staticTypes = {
   '/': ['index.html','text/html; charset=utf-8'],
   '/app.js': ['app.js','text/javascript; charset=utf-8'],
@@ -52,20 +37,36 @@ const staticTypes = {
   '/icon-512.png': ['icon-512.png','image/png']
 };
 
-const server = createServer((req,res) => {
-  const path = new URL(req.url,'http://localhost').pathname;
-  const item = Object.hasOwn(staticTypes,path) && staticTypes[path];
-  if (req.method === 'GET' && item) {
-    const [name,type] = item;
-    res.writeHead(200,{
-      'Content-Type':type, 'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
-      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
-    });
-    res.end(readFileSync(new URL('./public/' + name,import.meta.url)));
-    return;
+export async function startServer({ firestore, projectId = process.env.FORMA_FIRESTORE_PROJECT } = {}) {
+  const dataset = process.env.FORMA_DATASET || 'demo';
+  if ((firestore || projectId) && !['demo','studio'].includes(dataset)) throw new Error('Nepoznat Firestore prostor.');
+  if (!firestore && projectId) {
+    const { Firestore } = await import('@google-cloud/firestore');
+    firestore = new Firestore({projectId});
   }
-  return api(req,res);
-});
-const port = Number(process.env.FORMA_PORT || process.env.PORT || 3000);
-const host = process.env.FORMA_HOST || '127.0.0.1';
-server.listen(port,host,() => console.log(`Osobni trening je dostupan na http://${host}:${server.address().port}`));
+  const store = firestore ? firestoreStore(firestore,dataset) : localStore(directory);
+  if (firestore) await store.checkConnection();
+  const publicUrl = process.env.FORMA_PUBLIC_URL && new URL(process.env.FORMA_PUBLIC_URL);
+  const api = apiHandler({store,sessions,secure:publicUrl?.protocol === 'https:',
+    origins:publicUrl ? [publicUrl.origin] : undefined,demo:!firestore || dataset === 'demo'});
+  const server = createServer((req,res) => {
+    const path = new URL(req.url,'http://localhost').pathname;
+    const item = Object.hasOwn(staticTypes,path) && staticTypes[path];
+    if (req.method === 'GET' && item) {
+      const [name,type] = item;
+      res.writeHead(200,{
+        'Content-Type':type, 'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+        'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+      });
+      res.end(readFileSync(new URL('./public/' + name,import.meta.url)));
+      return;
+    }
+    return api(req,res);
+  });
+  const port = Number(process.env.FORMA_PORT || process.env.PORT || 3000);
+  const host = process.env.FORMA_HOST || '127.0.0.1';
+  server.listen(port,host,() => console.log(`Osobni trening je dostupan na http://${host}:${server.address().port}`));
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await startServer();

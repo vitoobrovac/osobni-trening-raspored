@@ -1,5 +1,5 @@
 const root = document.querySelector('#app');
-let showDemo = false;
+let demoRoles = [];
 const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
 let data, day, view = 'schedule', person = '', historyTab = 'upcoming', filter = 'all', staffFilter = 'all', weekGrid = true, monthCursor, toastTimer;
@@ -86,7 +86,11 @@ function login() {
       <label>Lozinka<span class="password"><input name="password" type="password" autocomplete="current-password" placeholder="Unesite lozinku" required>${iconButton('eye','Prikaži lozinku','password')}</span></label>
       <p class="form-error" role="alert" hidden></p><button class="btn primary login-submit">Prijavi se ${icon('arrow',18)}</button>
     </form>
-    ${showDemo ? `<div class="demo"><strong>Isprobajte demo račun</strong><div class="demo-roles">${action('Klijent','demo','secondary','ana','user')}${action('Trener','demo','secondary','trener','users')}${action('Administrator','demo','secondary','admin','settings')}</div></div>` : ''}
+    ${demoRoles.length ? `<div class="demo"><strong>Isprobajte demo račun</strong><div class="demo-roles">
+      ${demoRoles.includes('client') ? action('Klijent','demo','secondary','ana','user') : ''}
+      ${demoRoles.includes('trainer') ? action('Trener','demo','secondary','trener','users') : ''}
+      ${demoRoles.includes('admin') ? action('Administrator','demo','secondary','admin','settings') : ''}
+    </div></div>` : ''}
     </div><div class="login-foot studio-links">${studioLinks}</div></section>
     <aside class="login-image" aria-hidden="true"></aside>
     </main>`;
@@ -759,7 +763,7 @@ document.addEventListener('submit', async event => {
   await run(key,body,form);
 });
 try {
-  showDemo = (await api('config')).demo === true;
+  demoRoles = (await api('config')).demoRoles || [];
   await refresh();
   render();
 } catch (error) {
