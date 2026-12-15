@@ -32,7 +32,7 @@ test('Zagreb time, Sunday rollover and one calendar month', () => {
   assert.equal(monthEnd('2028-01-31'),'2028-02-29');
   assert.equal(activeOn({start:'2028-01-31',end:'2028-02-29'},'2028-02-29'),false);
 });
-test('two starts every half hour, four concurrent, no overlapping client or trainer break', () => {
+test('slot capacity and client overlap apply even when there is no scheduled trainer', () => {
   const db = setup();
   book(db, db.users[0], day, '09:00', now);
   assert.throws(() => book(db, db.users[0], day, '09:30', now), /preklapa/);
@@ -40,7 +40,9 @@ test('two starts every half hour, four concurrent, no overlapping client or trai
   book(db, db.users[2], day, '09:30', now);
   book(db, db.users[3], day, '09:30', now);
   assert.throws(() => book(db, db.users[4], day, '09:00', now), /popunjen/);
-  assert.throws(() => book(db, db.users[4], day, '11:00', now), /dostupan/);
+  const slots = snapshot(db,db.users[4],now,new URLSearchParams()).days.find(item => item.day === day).slots;
+  assert.equal(slots.find(slot => slot.time === '11:00').open,true);
+  assert.equal(book(db, db.users[4], day, '11:00', now).trainerId,null);
   assert.throws(() => book(db, db.users[4], day, '13:30', now), /dostupan/);
   db.blocks.push({day,time:'12:00',reason:'Blokirano'});
   assert.throws(() => book(db, db.users[4], day, '12:00', now), /dostupan/);
@@ -110,15 +112,35 @@ test('client snapshot protects private notes, client data and passwords', () => 
   assert.deepEqual(view.weights,[]);
   assert.throws(() => mutate(db,db.users[0],'settings',{},now), /administratoru/);
 });
-test('a trainer can take a day off when another trainer can cover booked sessions', () => {
+test('bookings stay in place as trainer coverage is removed and restored', () => {
   const db = setup();
   const trainer = db.users.at(-1);
   const booking = book(db,db.users[0],day,'09:00',now);
-  assert.throws(() => mutate(structuredClone(db),trainer,'availability',{trainerId:trainer.id,day,windows:[]},now), /bez trenera/);
+  mutate(db,trainer,'availability',{trainerId:trainer.id,day,windows:[]},now);
+  assert.equal(booking.trainerId,null);
+  assert.equal(booking.status,'booked');
+  mutate(db,trainer,'availability',{trainerId:trainer.id,day,reset:true},now);
+  assert.equal(booking.trainerId,trainer.id);
   db.users.push({ id:'zamjena', role:'trainer' });
   db.availability.zamjena = { [day]:[['08:30','10:00']] };
   mutate(db,trainer,'availability',{trainerId:trainer.id,day,windows:[]},now);
   assert.equal(booking.trainerId,'zamjena');
+});
+test('an administrator can remove a trainer and keep future and past bookings', () => {
+  const db = setup();
+  const trainer = db.users.at(-1);
+  const admin = {id:'admin',role:'admin'};
+  db.users.push(admin);
+  const past = book(db,db.users[0],'2026-12-12','09:00',{day:'2026-12-11',time:'09:00'});
+  const booking = book(db,db.users[0],day,'09:00',now);
+  assert.throws(() => mutate(db,trainer,'trainer-remove',{id:trainer.id},now),{status:403});
+  assert.throws(() => mutate(db,admin,'trainer-remove',{id:db.users[0].id},now),{status:404});
+  mutate(db,admin,'trainer-remove',{id:trainer.id},now);
+  assert.equal(db.users.some(account => account.id === trainer.id),false);
+  assert.equal(db.availability[trainer.id],undefined);
+  assert.equal(booking.trainerId,null);
+  assert.equal(booking.status,'booked');
+  assert.equal(past.trainerId,trainer.id);
 });
 test('default shift hours, date exceptions, and staff-only notices', () => {
   const db = seed();
@@ -253,13 +275,18 @@ test('local HTTP prototype supports all roles and persists accounts and training
     assert.equal((await request('/api/feedback',{id:completed.id,text:'Odgovor trenera.'},trainer)).status,403);
     await stop();
     host = await start();
-    await login('ivo.test','a');
+    const removedTrainerSession = await login('ivo.test','a');
     await login('duga.lozinka',longPassword);
     const current = await login('trener');
     const updated = await (await request('/api/state',null,current)).json();
     assert.ok(updated.feedback.some(item => item.text === 'Osjećala sam se dobro.'));
     assert.equal(updated.messages,undefined);
     const restoredAdmin = await login('admin');
+    const activeTrainerId = adminState.users.find(user => user.username === 'ivo.test').id;
+    assert.equal((await request('/api/trainer-remove',{id:activeTrainerId},current)).status,403);
+    assert.equal((await request('/api/trainer-remove',{id:activeTrainerId},restoredAdmin)).status,200);
+    assert.equal((await request('/api/state',null,removedTrainerSession)).status,401);
+    assert.equal((await request('/api/login',{username:'ivo.test',password:'a'})).status,401);
     const clientSession = await login('ana');
     assert.equal((await request('/api/client-remove',{id:'ana'},restoredAdmin)).status,200);
     assert.equal((await request('/api/state',null,clientSession)).status,401);

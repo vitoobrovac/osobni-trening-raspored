@@ -59,7 +59,11 @@ export function availability(db, day, time) {
   const blocked = db.blocks.find(b => b.day === day && (!b.time || b.time === time));
   const { windows, last } = studioHours(db, day);
   const count = db.bookings.filter(b => b.day === day && b.time === time && live(b)).length;
-  return { count, trainers, open: Boolean(trainers.length && within(time, windows) && (!last || time <= last) && !blocked), blocked: blocked?.reason || '' };
+  return { count, trainers, open: within(time, windows) && (!last || time <= last) && !blocked, blocked: blocked?.reason || '' };
+}
+export function trainerFor(db, day, time, trainers = coverage(db,day,time)) {
+  const load = trainer => db.bookings.filter(b => b.trainerId === trainer.id && b.day === day && live(b) && overlaps(b.time,time)).length;
+  return [...trainers].sort((a,b) => load(a) - load(b))[0]?.id ?? null;
 }
 export function book(db, client, day, time, now, options = {}) {
   if (!validDay(day) || !validTime(time) || time > '23:00') fail('Odaberite ispravan datum i vrijeme.');
@@ -77,9 +81,7 @@ export function book(db, client, day, time, now, options = {}) {
     if (!usage.week) fail('Iskoristili ste tjedni broj treninga.');
     if (!usage.total) fail('Iskoristili ste sve treninge iz članarine.');
   }
-  const load = trainer => db.bookings.filter(b => b.trainerId === trainer.id && b.day === day && live(b) && overlaps(b.time, time)).length;
-  const trainer = [...slot.trainers].sort((a, b) => load(a) - load(b))[0];
-  const booking = { id: id(), clientId: client.id, trainerId: trainer?.id ?? null, membershipId: membership?.id ?? null,
+  const booking = { id: id(), clientId: client.id, trainerId: trainerFor(db,day,time,slot.trainers), membershipId: membership?.id ?? null,
     day, time, status: 'booked', seriesId: options.seriesId ?? null, override: Boolean(options.override) };
   db.bookings.push(booking);
   db.waitlist = db.waitlist.filter(w => w.clientId !== client.id || w.day !== day || w.time !== time);

@@ -1,5 +1,5 @@
-import { id, shift, monday, visibleWeek, monthEnd, min, hhmm, validDay, validTime, cap, live, displayDate,
-  activeOn, isPast, isLate, coverage, trainerHours, studioHours, fail, membershipUsage, availability, book, cancel,
+import { id, shift, monday, visibleWeek, monthEnd, min, hhmm, validDay, validTime, cap, live,
+  activeOn, isPast, isLate, coverage, trainerFor, trainerHours, studioHours, fail, membershipUsage, availability, book, cancel,
   notify, notifyWaitlist } from './domain.js';
 
 const safeUser = ({ password, authVersion, ...user }) => user;
@@ -45,6 +45,16 @@ function memberOf(db, clientId, body) {
 }
 const find = (rows, key, label) => rows.find(row => row.id === key) || fail(label + ' nije pronađen/a.', 404);
 const clientOf = (db, key) => find(db.users.filter(u => u.role === 'client' && !u.deletedAt), key, 'Klijent');
+function updateTrainerAssignments(db, trainerId, now) {
+  for (const booking of db.bookings) {
+    if (booking.status !== 'booked' || isPast(booking.day,booking.time,now) ||
+      (booking.trainerId && booking.trainerId !== trainerId)) continue;
+    const available = coverage(db,booking.day,booking.time);
+    if (!booking.trainerId || !available.some(trainer => trainer.id === trainerId)) {
+      booking.trainerId = trainerFor(db,booking.day,booking.time,available);
+    }
+  }
+}
 function archiveClient(db, client, now) {
   client.deletedAt = now.day;
   client.authVersion = (client.authVersion || 0) + 1;
@@ -264,6 +274,14 @@ export function mutate(db, user, action, body, now) {
       delete client.deletedAt;
       return 'Klijent je vraćen na popis.';
     }
+    case 'trainer-remove': {
+      requireAdmin();
+      const trainer = find(db.users.filter(account => account.role === 'trainer'),body.id,'Trener');
+      db.users = db.users.filter(account => account.id !== trainer.id);
+      delete db.availability[trainer.id];
+      updateTrainerAssignments(db,trainer.id,now);
+      return 'Trener je izbrisan.';
+    }
     case 'block-account': {
       requireAdmin();
       const account = find(db.users.filter(u => !u.deletedAt), body.id, 'Račun');
@@ -272,11 +290,7 @@ export function mutate(db, user, action, body, now) {
       if (account.role === 'trainer' && account.blocked && !blocked) requireTrainerSpace(db);
       if (blocked && !account.blocked) account.authVersion = (account.authVersion || 0) + 1;
       account.blocked = blocked;
-      if (account.role === 'trainer' && account.blocked) {
-        for (const booking of db.bookings.filter(b => b.trainerId === account.id && b.status === 'booked' && !isPast(b.day,b.time,now))) {
-          booking.trainerId = coverage(db, booking.day, booking.time)[0]?.id ?? null;
-        }
-      }
+      if (account.role === 'trainer') updateTrainerAssignments(db,account.id,now);
       return account.blocked ? 'Račun je blokiran.' : 'Račun je aktiviran.';
     }
     case 'renew': {
@@ -321,8 +335,6 @@ export function mutate(db, user, action, body, now) {
       requireStaff();
       const trainer = find(db.users.filter(u => u.role === 'trainer'), body.trainerId, 'Trener');
       if (!admin && trainer.id !== user.id) fail('Možete uređivati samo vlastitu dostupnost.', 403);
-      const affected = db.bookings.filter(b => b.status === 'booked' && !isPast(b.day,b.time,now) &&
-        coverage(db,b.day,b.time).some(u => u.id === trainer.id));
       const schedule = db.availability[trainer.id] ||= { weekly: Array.from({ length: 7 }, () => []) };
       if (body.weekly) {
         if (!Array.isArray(body.weekly) || body.weekly.length !== 7) fail('Unesite raspored za svih sedam dana.');
@@ -332,11 +344,7 @@ export function mutate(db, user, action, body, now) {
         if (body.reset) delete schedule[body.day];
         else schedule[body.day] = windowsOf(body.windows);
       }
-      for (const booking of affected) {
-        const available = coverage(db, booking.day, booking.time);
-        if (!available.length) fail(`Trening ${displayDate(booking.day)} u ${booking.time} ostao bi bez trenera. Najprije pronađite zamjenu ili uredite rezervaciju.`);
-        if (!available.some(u => u.id === booking.trainerId)) booking.trainerId = available[0].id;
-      }
+      updateTrainerAssignments(db,trainer.id,now);
       return 'Dostupnost je spremljena.';
     }
     case 'settings': {

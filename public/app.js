@@ -43,6 +43,10 @@ const monthEnd = value => {
 const name = user => user ? user.first + ' ' + user.last : 'Fitness centar';
 const initials = user => user ? escape(user.first.slice(0,1) + user.last.slice(0,1)) : 'F';
 const findUser = id => id === data.user.id ? data.user : data.users.find(u => u.id === id) || data.archivedClients?.find(u => u.id === id);
+const staffName = id => {
+  const user = findUser(id);
+  return user ? name(user) : 'Uklonjeni korisnik';
+};
 const staff = () => data.user.role !== 'client';
 const admin = () => data.user.role === 'admin';
 const accountOptions = selected => data.users.filter(p => p.role === 'client').map(p => `<option value="${escape(p.id)}" ${p.id === selected ? 'selected' : ''}>${escape(name(p))}${p.blocked ? ' (blokiran)' : ''}</option>`).join('');
@@ -363,11 +367,11 @@ function directory() {
       <div class="progress-layout"><section class="panel padded"><div class="section-title"><span class="avatar">${initials(user)}</span><h2>Osobni podaci</h2></div>
       ${trainerPage ? `<dl class="details"><div><dt>Korisničko ime</dt><dd>${escape(user.username)}</dd></div><div><dt>Telefon</dt><dd>${escape(user.phone)}</dd></div><div><dt>E-pošta</dt><dd>${escape(user.email)}</dd></div></dl>` : details(user)}
       ${user.notes ? `<h3>Napomene</h3><p class="preserve">${escape(user.notes)}</p>` : ''}
-      <div class="row wrap">${admin() ? action(user.blocked ? 'Aktiviraj račun' : 'Blokiraj račun','block-account-confirm','secondary',user.id) : ''}${trainerPage ? action('Dostupnost','trainer-availability','secondary',user.id) : !user.deletionRequest ? clientRemovalControls(user) : ''}</div>
+      <div class="row wrap">${admin() ? action(user.blocked ? 'Aktiviraj račun' : 'Blokiraj račun','block-account-confirm','secondary',user.id) : ''}${trainerPage ? action('Dostupnost','trainer-availability','secondary',user.id) + (admin() ? action('Izbriši trenera','trainer-remove','danger-outline',user.id) : '') : !user.deletionRequest ? clientRemovalControls(user) : ''}</div>
       ${!trainerPage && user.deletionRequest ? clientRemovalControls(user) : ''}</section>
       ${trainerPage ? '' : `<section class="panel padded"><div class="section-title"><span class="stat-icon sand">${icon('card')}</span><h2>Članarine</h2></div>${memberList(user)}${action('Obnovi članarinu','renew','primary',user.id,'plus')}</section>`}</div>
       ${trainerPage ? '' : `${progress(user)}${trainingFeedback(user.id)}<section class="panel padded"><div class="section-title"><span class="stat-icon peach">${icon('user')}</span><h2>Privatne bilješke</h2></div>
-      <p class="muted">Vidljive samo trenerima i administratoru.</p>${data.privateNotes.filter(n => n.clientId === user.id).toReversed().map(n => `<div class="compact-row"><strong>${fullDate(n.day)} · ${escape(name(findUser(n.author)))}</strong><p class="preserve">${escape(n.text)}</p></div>`).join('')}${action('Dodaj bilješku','private-note','secondary',user.id,'plus')}</section>`}`;
+      <p class="muted">Vidljive samo trenerima i administratoru.</p>${data.privateNotes.filter(n => n.clientId === user.id).toReversed().map(n => `<div class="compact-row"><strong>${fullDate(n.day)} · ${escape(staffName(n.author))}</strong><p class="preserve">${escape(n.text)}</p></div>`).join('')}${action('Dodaj bilješku','private-note','secondary',user.id,'plus')}</section>`}`;
   }
   const trainerCount = trainerPage ? activeTrainers().length : 0;
   const people = data.users.filter(u => u.role === role).sort((a,b) => Number(Boolean(b.deletionRequest)) - Number(Boolean(a.deletionRequest)));
@@ -479,7 +483,7 @@ function bookingForm(value, time, manual = false) {
   const content = `${manual ? `<div class="form-grid">${dateField('Datum','day',value)}${field('Vrijeme početka','time',time || '09:00','type="time" step="1800" required')}</div>` :
     `<div class="notice sand">${icon('calendar')}<div><strong>${fullDate(value)}</strong><p>${time} – ${endTime(time)} · 60 minuta</p></div></div>${hidden('day',value)}${hidden('time',time)}`}
     ${staff() ? `${occupants.length ? occupants.map(b => bookingCard(b,true)).join('') : ''}
-    ${slot?.trainers.length ? `<p class="muted">Dostupni treneri: ${slot.trainers.map(id => escape(name(findUser(id)))).join(', ')}.</p>` : ''}` : ''}`;
+    ${slot?.trainers.length ? `<p class="muted">Dostupni treneri: ${slot.trainers.map(id => escape(name(findUser(id)))).join(', ')}.</p>` : slot?.open ? '<p class="muted">Za ovaj termin nema raspoređenih trenera.</p>' : ''}` : ''}`;
   if (staff() && !manual && (slot?.past || occupants.length >= 2)) {
     show(title,content.replace(/<input[^>]*>/g,''));
     return;
@@ -493,7 +497,7 @@ function bookingDetails(b) {
   const wasHeld = b.status === 'attended' || (b.status === 'booked' && b.past && b.day + endTime(b.time) <= data.now.day + data.now.time);
   const feedback = data.feedback.find(item => item.bookingId === b.id);
   show(staff() ? name(findUser(b.clientId)) : 'Osobni trening',`<div class="notice sand">${icon('calendar')}<div><strong>${fullDate(b.day)}</strong><p>${b.time} – ${endTime(b.time)} · ${b.status === 'booked' && b.past ? 'Čeka evidenciju dolaska' : status[b.status]} ${staff() && b.seriesId ? ' · Ponavljanje' : ''}</p></div></div>
-    ${staff() ? `<p class="side-copy muted">Trener: ${b.trainerId ? escape(name(findUser(b.trainerId))) : 'Nije dodijeljen'}</p>` : ''}
+    ${staff() ? `<p class="side-copy muted">Trener: ${b.trainerId ? escape(staffName(b.trainerId)) : 'Nije dodijeljen'}</p>` : ''}
     ${staff() && b.past && ['attended','missed','booked'].includes(b.status) ? `<form data-action="attendance" class="form-stack">${hidden('id',b.id)}<label>Dolazak<select name="status">${[['booked','Nije evidentirano'],['attended','Prisutan'],['missed','Nije došao']].map(([key,label]) => `<option value="${key}" ${key === b.status ? 'selected' : ''}>${label}</option>`).join('')}</select></label><p class="form-error" role="alert" hidden></p><button class="btn primary">Spremi dolazak</button></form>` : ''}
     ${feedback ? `<div class="compact-row feedback-note"><strong>Doživljaj treninga</strong><p class="preserve">${escape(feedback.text)}</p></div>` : ''}
     <div class="dialog-actions">
@@ -523,6 +527,7 @@ async function run(key, body = {}, form) {
     if (dialog.open) dialog.close();
     await refresh();
     if (view === 'clients' && person && findUser(person)?.role !== 'client') person = '';
+    if (key === 'trainer-remove' && person === body.id) person = '';
     render();
     say(result.message);
   } catch (error) {
@@ -641,6 +646,8 @@ async function command(button) {
     }
     case 'client-restore': return formDialog('Vrati klijenta','client-restore',hidden('id',value) +
       `<p><strong>${escape(name(findUser(value)))}</strong> vraća se na popis klijenata. Otkazane rezervacije može ponovno dogovoriti prema dostupnosti.</p>`,'Vrati klijenta');
+    case 'trainer-remove': return formDialog('Izbriši trenera','trainer-remove',hidden('id',value) +
+      `<p><strong>${escape(name(findUser(value)))}</strong></p><p>Račun trenera i njegova dostupnost trajno će se izbrisati. Rezervacije klijenata ostaju u rasporedu i dodijelit će se drugom treneru ako je dostupan.</p>`,'Izbriši trenera','danger');
     case 'block-account-confirm': {
       const user = findUser(value);
       return formDialog(user.blocked ? 'Aktiviraj račun' : 'Blokiraj račun','block-account',hidden('id',value) + hidden('blocked',user.blocked ? '' : 'yes') +

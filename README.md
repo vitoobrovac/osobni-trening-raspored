@@ -22,7 +22,8 @@ Aplikacija ima manifest za instalaciju. Instalacija na telefonu traži HTTPS i p
 ## Pravila primijenjena u prototipu
 
 - Datumi i rokovi koriste vremensku zonu Europe/Zagreb. Tjedan počinje u ponedjeljak. Nedjeljom početni prikaz otvara sljedeći tjedan.
-- Sustav dodjeljuje dostupnog trenera. Kada ih je dostupno više, prednost ima trener s manje istodobnih rezervacija. Dnevna iznimka zamjenjuje redovno radno vrijeme trenera za taj datum.
+- Klijenti mogu rezervirati u radnom vremenu studija i kad nema raspoređenog trenera. Ako je dostupno više trenera, prednost ima trener s manje istodobnih rezervacija. Dnevna iznimka zamjenjuje redovno radno vrijeme trenera za taj datum.
+- Administrator može izbrisati račun trenera. Buduće rezervacije klijenata ostaju u rasporedu i dodjeljuju se drugom treneru ako je dostupan.
 - Centar može imati do pet aktivnih trenera. Obojena pozadina se ravnomjerno dijeli među trenerima koji rade istodobno. Imena su u legendi iznad rasporeda.
 - Brisanje klijenta uklanja njegov račun iz aktivnog popisa, onemogućuje prijavu i otkazuje buduće termine. Ako trener zatraži brisanje klijenta s članarinom koja još nije istekla, administrator odobrava ili odbija zahtjev. Administrator iz arhive može vratiti račun, bez automatskog vraćanja otkazanih rezervacija.
 - Članarina započeta 14/03/2026 istječe na početku 14/04/2026. Ako sljedeći mjesec nema odgovarajući dan, istek pada na njegov zadnji dan. Tjedni limit obuhvaća sve naplaćene treninge istog tjedna, uključujući prijelaz između dviju članarina.
