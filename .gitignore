@@ -1,0 +1,12 @@
+data/
+node_modules/
+.firebase/
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log
+yarn-error.log
+.env
+.env.*
+!.env.example
+**/*service-account*.json
+gha-creds-*.json
