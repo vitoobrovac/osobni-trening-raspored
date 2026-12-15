@@ -17,7 +17,7 @@ node server.js
 
 Na telefonu otvorite adresu računala s nastavkom `:3000`, primjerice `http://192.168.1.50:3000`. Windowsov vatrozid mora dopustiti lokalnu vezu na privatnoj mreži. Nakon testa zaustavite poslužitelj i uklonite postavku naredbom `Remove-Item Env:FORMA_HOST`.
 
-Aplikacija ima manifest za instalaciju. Instalacija na telefonu traži HTTPS i preglednik koji podržava instalaciju web-aplikacije. Rezervacije i ostale promjene zahtijevaju vezu s lokalnim poslužiteljem.
+Aplikacija ima manifest za instalaciju. Instalacija na telefonu traži HTTPS i preglednik koji podržava instalaciju web-aplikacije.
 
 ## Pravila primijenjena u prototipu
 
@@ -39,9 +39,9 @@ Pokrenite `node --test`. Testovi provjeravaju rezervacije, članarine, rok otkaz
 
 ## Firestore i hosting
 
-Aplikacija sprema korisnike, članarine i rezervacije u `forma/studio` projekta `osobni-trening-raspored`. Node.js provjerava hash lozinke i izdaje sesijski kolačić. Izmjene rezervacija obavlja u Firestore transakciji.
+Firebase Hosting poslužuje datoteke iz mape `public`. Web-aplikacija izravno čita i zapisuje podatke u `forma/studio` projekta `osobni-trening-raspored`. Prijava uspoređuje polje `password` s unesenom lozinkom. Pravila iz repozitorija omogućuju svakome čitanje i izmjenu podataka u tom dijelu baze, uključujući korisničke lozinke.
 
-Na javnom Node.js hostingu pokrenite `node server.js`, postavite `FORMA_HOST=0.0.0.0` i navedite HTTPS adresu u `FORMA_PUBLIC_URL`. Dodijelite poslužitelju pristup Firestoreu putem Google Application Default Credentials. Platforma može dodijeliti port varijablom `PORT`. Početno postavljanje praznog projekta radi naredba `yarn cloud:bootstrap PROJEKT` uz varijable `FORMA_ADMIN_USERNAME` i `FORMA_ADMIN_PASSWORD`.
+Za objavu se koristi `firebase deploy --only firestore:rules,hosting --project osobni-trening-raspored`. Početno postavljanje praznog projekta radi naredba `yarn cloud:bootstrap PROJEKT` uz varijable `FORMA_ADMIN_USERNAME` i `FORMA_ADMIN_PASSWORD`.
 
 ## Prvi push na GitHub
 

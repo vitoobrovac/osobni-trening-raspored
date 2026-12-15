@@ -1,4 +1,16 @@
 {
   "firestore": { "rules": "firestore.rules" },
+  "hosting": {
+    "public": "public",
+    "redirects": [{ "source": "/demo.html", "destination": "/", "type": 302 }],
+    "headers": [{
+      "source": "**",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; connect-src 'self' https://firestore.googleapis.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" }
+      ]
+    }]
+  },
   "emulators": { "firestore": { "port": 8080 } }
 }

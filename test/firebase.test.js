@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { firestoreStore } from '../lib/firestore-store.js';
+import { createBrowserApi } from '../public/browser-api.js';
 
 
 import { seed } from '../test-support/seed.js';
@@ -20,7 +21,9 @@ test('Firestore emulator isolates demo data and enforces login and concurrent sl
   const firestore = new Firestore({projectId});
   const dataset = 'studio';
   const store = firestoreStore(firestore,dataset);
-  await store.initialize(seed());
+  const fixture = seed();
+  for (const user of fixture.users) user.password = 'Forma123!';
+  await store.initialize(fixture);
   assert.equal((await store.read()).users.filter(user => user.role === 'client').length,4);
   await assert.rejects(() => firestoreStore(firestore,'demo').read(),/nije postavljen/);
   const server = spawn(process.execPath,['server.js'],{
@@ -48,8 +51,24 @@ test('Firestore emulator isolates demo data and enforces login and concurrent sl
   try {
     assert.equal((await request('state')).status,401);
     const cookies = await Promise.all(['ana','maja','josip'].map(login));
-    const anonymous = await fetch(`http://${firestoreHost}/v1/projects/${projectId}/databases/(default)/documents/forma/studio`);
-    assert.equal(anonymous.status,403);
+    const base = `http://${firestoreHost}/v1/projects/${projectId}/databases/(default)/documents`;
+    assert.equal((await fetch(base + '/forma/studio')).status,200);
+    assert.equal((await fetch(base + '/forma/demo')).status,403);
+    const makeBrowser = () => {
+      const session = new Map();
+      return createBrowserApi({base,storage:{
+        getItem:key => session.get(key) ?? null,
+        setItem:(key,value) => session.set(key,value),
+        removeItem:key => session.delete(key)
+      }});
+    };
+    const browsers = await Promise.all(['ana','maja','josip'].map(async username => {
+      const api = makeBrowser();
+      await assert.rejects(() => api('login',{username,password:'wrong'}),{status:401});
+      await api('login',{username,password:'Forma123!'});
+      assert.equal((await api('state')).user.username,username);
+      return api;
+    }));
     const now = localNow();
     let day = shift(now.day,12);
     while (![0,2,4].includes(weekday(day))) day = shift(day,1);
@@ -60,6 +79,13 @@ test('Firestore emulator isolates demo data and enforces login and concurrent sl
     assert.deepEqual(state.users,[]);
     const updated = await store.read();
     assert.equal(updated.bookings.filter(row => row.day === day && row.time === '15:00').length,2);
+    const browserBookings = await Promise.allSettled(browsers.map(api => api('book',{day,time:'16:00'})));
+    assert.equal(browserBookings.filter(result => result.status === 'fulfilled').length,2);
+    assert.equal(browserBookings.find(result => result.status === 'rejected').reason.status,400);
+    assert.equal((await store.read()).bookings.filter(row => row.day === day && row.time === '16:00').length,2);
+    assert.ok(Array.isArray(await browsers[0]('notifications')));
+    await browsers[0]('logout');
+    await assert.rejects(() => browsers[0]('state'),{status:401});
     assert.equal((await request('logout',{},cookies[0])).status,200);
     assert.equal((await request('state',null,cookies[0])).status,401);
   } finally {

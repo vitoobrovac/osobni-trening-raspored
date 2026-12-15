@@ -55,7 +55,14 @@ const studioContact = () => `<section class="panel padded"><h2>Kontakt studija</
 const within = (value, start, end) => value >= start && value < end;
 const memberOn = (clientId, value) => data.memberships.find(m => m.clientId === clientId && within(value,m.start,m.end));
 
+const firebaseHosted = ['osobni-trening-raspored.web.app','osobni-trening-raspored.firebaseapp.com'].includes(location.hostname);
+let browserApi;
+
 async function api(url, body) {
+  if (firebaseHosted) {
+    browserApi ||= import('./browser-api.js').then(({createBrowserApi}) => createBrowserApi());
+    return (await browserApi)(url,body);
+  }
   const response = await fetch('/api/' + url, body === undefined ? {} : {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body)
   });
