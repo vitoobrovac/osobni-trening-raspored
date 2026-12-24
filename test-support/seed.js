@@ -68,11 +68,10 @@ export function seed() {
   }
   if (upcoming[0]) {
     const { day, time } = upcoming[0];
-    const hour = String(Number(time.slice(0,2)) + 1).padStart(2,'0');
     book(db, clients[0], day, time, now);
     book(db, clients[1], day, time.slice(0,2) + ':30', now);
     book(db, clients[2], day, time.slice(0,2) + ':30', now);
-    book(db, clients[3], day, hour + ':30', now);
+
   }
   if (upcoming[2]) book(db, clients[0], upcoming[2].day, upcoming[2].time, now);
   return db;

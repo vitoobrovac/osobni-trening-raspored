@@ -1,5 +1,5 @@
 import { Firestore } from '@google-cloud/firestore';
-import { id } from '../lib/domain.js';
+import { id, passwordHash } from '../lib/domain.js';
 import { newStudioSettings } from '../lib/studio-settings.js';
 import { firestoreStore } from '../lib/firestore-store.js';
 
@@ -12,7 +12,7 @@ if (!projectId || !/^[\p{L}\p{N}._-]{3,40}$/u.test(username || '') || !password)
 } else {
   try {
     const admin = {
-      id:id(), role:'admin', username, password, authVersion:1,
+      id:id(), role:'admin', username, password:passwordHash(password), authVersion:1,
       first:'Administrator', last:'studija', email:'', phone:'', blocked:false
     };
     const state = {settings:newStudioSettings(),availability:{},staffNotices:{},users:[admin]};

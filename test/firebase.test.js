@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { firestoreStore } from '../lib/firestore-store.js';
-import { createBrowserApi } from '../public/browser-api.js';
 
 
 import { seed } from '../test-support/seed.js';
@@ -52,23 +51,9 @@ test('Firestore emulator isolates demo data and enforces login and concurrent sl
     assert.equal((await request('state')).status,401);
     const cookies = await Promise.all(['ana','maja','josip'].map(login));
     const base = `http://${firestoreHost}/v1/projects/${projectId}/databases/(default)/documents`;
-    assert.equal((await fetch(base + '/forma/studio')).status,200);
+    assert.equal((await fetch(base + '/forma/studio')).status,403);
     assert.equal((await fetch(base + '/forma/demo')).status,403);
-    const makeBrowser = () => {
-      const session = new Map();
-      return createBrowserApi({base,storage:{
-        getItem:key => session.get(key) ?? null,
-        setItem:(key,value) => session.set(key,value),
-        removeItem:key => session.delete(key)
-      }});
-    };
-    const browsers = await Promise.all(['ana','maja','josip'].map(async username => {
-      const api = makeBrowser();
-      await assert.rejects(() => api('login',{username,password:'wrong'}),{status:401});
-      await api('login',{username,password:'Forma123!'});
-      assert.equal((await api('state')).user.username,username);
-      return api;
-    }));
+    assert.equal((await request('login',{username:'ana',password:'wrong'})).status,401);
     const now = localNow();
     let day = shift(now.day,12);
     while (![0,2,4].includes(weekday(day))) day = shift(day,1);
@@ -79,13 +64,10 @@ test('Firestore emulator isolates demo data and enforces login and concurrent sl
     assert.deepEqual(state.users,[]);
     const updated = await store.read();
     assert.equal(updated.bookings.filter(row => row.day === day && row.time === '15:00').length,2);
-    const browserBookings = await Promise.allSettled(browsers.map(api => api('book',{day,time:'16:00'})));
-    assert.equal(browserBookings.filter(result => result.status === 'fulfilled').length,2);
-    assert.equal(browserBookings.find(result => result.status === 'rejected').reason.status,400);
+    const second = await Promise.all(cookies.map(cookie => request('book',{day,time:'16:00'},cookie)));
+    assert.deepEqual(second.map(res => res.status).sort(),[200,200,400]);
     assert.equal((await store.read()).bookings.filter(row => row.day === day && row.time === '16:00').length,2);
-    assert.ok(Array.isArray(await browsers[0]('notifications')));
-    await browsers[0]('logout');
-    await assert.rejects(() => browsers[0]('state'),{status:401});
+    assert.ok(Array.isArray(await (await request('notifications',null,cookies[0])).json()));
     assert.equal((await request('logout',{},cookies[0])).status,200);
     assert.equal((await request('state',null,cookies[0])).status,401);
   } finally {

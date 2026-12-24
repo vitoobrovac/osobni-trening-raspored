@@ -25,12 +25,7 @@ export function localStore(directory) {
       return result;
     },
     notificationsForUser(userId, now) {
-      const next = {
-        users: state.users.filter(user => user.id === userId),
-        memberships:state.memberships.filter(m => m.clientId === userId),
-        bookings:state.bookings.filter(b => b.clientId === userId),
-        notifications:[...state.notifications]
-      };
+      const next = structuredClone(state);
       reminders(next,now);
       if (next.notifications.length !== state.notifications.length) {
         const updated = { ...state,notifications:next.notifications };

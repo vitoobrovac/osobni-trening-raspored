@@ -1,0 +1,9 @@
+.git
+.firebase
+data
+node_modules
+.env
+.env.*
+*.log
+**/*service-account*.json
+gha-creds-*.json
