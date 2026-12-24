@@ -65,7 +65,14 @@ const membershipLabel = membership => membershipLabels[membershipType(membership
 const isStandard = membership => membershipType(membership) === 'standard';
 const blockMatchesDay = (block,value) => block.weekly && block.time ? value >= block.day && date(value).getUTCDay() === date(block.day).getUTCDay() : block.day === value;
 
+const firebaseHosted = ['osobni-trening-raspored.web.app','osobni-trening-raspored.firebaseapp.com'].includes(globalThis.location?.hostname);
+let browserApi;
+
 async function api(url, body) {
+  if (firebaseHosted) {
+    browserApi ||= import('./browser-api.js').then(({createBrowserApi}) => createBrowserApi());
+    return (await browserApi)(url,body);
+  }
   const response = await fetch('/api/' + url, body === undefined ? {} : {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body)
   });
@@ -333,14 +340,14 @@ function memberList(user) {
 function profile() {
   if (!staff()) return `${pageTitle('Moj profil','',action('Odjava','logout','secondary','','exit'))}
   <section class="panel padded"><h2>${escape(name(data.user))}</h2></section>
-  <section class="panel padded profile-section"><h2>WhatsApp obavijesti</h2>
+  ${firebaseHosted ? '' : `<section class="panel padded profile-section"><h2>WhatsApp obavijesti</h2>
     <p>Obavijest o oslobođenom terminu koji pratite šalje se na broj iz vašeg profila (${escape(data.user.phone || 'nije upisan')}). Privolu možete povući u bilo kojem trenutku.</p>
     <form class="form-stack" data-action="whatsapp-preference">
       ${check('Želim primati obavijesti o oslobođenim terminima putem WhatsAppa.','enabled',data.user.whatsappOptedIn)}
       <p class="form-error" role="alert" hidden></p>
       <button type="submit" class="btn secondary">Spremi postavku</button>
     </form>
-  </section>
+  </section>`}
   <section class="panel padded profile-section"><h2>Moji termini</h2>${data.bookings.filter(b => ['booked','attended','missed'].includes(b.status)).sort(chronology).map(b => b.past ? `<div class="compact-row horizontal"><span>${fullDate(b.day)} · ${b.time} – ${endTime(b.time)}</span>${iconButton('right','Pojedinosti termina','booking',b.id)}</div>` : bookingCard(b)).join('') || empty('Nema rezerviranih termina')}</section>
   ${data.waitlist.some(w => w.day >= data.now.day) ? `<details class="panel padded profile-section"><summary>Praćeni termini</summary>${data.waitlist.filter(w => w.day >= data.now.day).map(w => `<div class="list-row"><span>${fullDate(w.day)} · ${w.time}${w.radius ? ' ± ' + w.radius + ' min' : ''}</span>${action('Ukloni','unwait-confirm','secondary',w.id)}</div>`).join('')}</details>` : ''}
   <section class="panel padded profile-section"><h2>Članarina i pauza</h2>
@@ -530,7 +537,9 @@ function stats() {
   const slots = data.days.flatMap(d => d.slots.filter(s => s.open));
   const occupied = slots.reduce((sum,s) => sum + s.count,0);
   const capacity = slots.reduce((sum,s) => sum + s.capacity,0);
-  return `${pageTitle('Statistika','Pregled poslovanja do ' + fullDate(data.now.day),`<a class="btn primary stats-export" href="/api/statistics.xlsx" download>${icon('card',17)}Preuzmi Excel</a>`)}
+  const exportControl = firebaseHosted ? action('Preuzmi Excel','export-statistics','primary','','card')
+    : `<a class="btn primary stats-export" href="/api/statistics.xlsx" download>${icon('card',17)}Preuzmi Excel</a>`;
+  return `${pageTitle('Statistika','Pregled poslovanja do ' + fullDate(data.now.day),exportControl)}
   <div class="stat-grid stats-overview">${stat('Aktivni klijenti',clients.active,'S plaćenom članarinom','users','green')}${stat('Članarine ovaj mjesec',month.memberships,month.paid+' plaćenih · '+month.unpaid+' neplaćenih','card')}${stat('Članarine ove godine',year.memberships,year.paid+' plaćenih','calendar')}${stat('Novi klijenti',month.newClients,year.newClients+' od početka godine','trend','green')}</div>
   <div class="progress-layout stats-charts"><section class="panel padded"><h2>Trend članarina, dolazaka i odlazaka</h2><p class="muted">Posljednjih 12 mjeseci</p>${statisticsTrend(monthly)}<details class="stats-details"><summary>Mjesečni podaci (sva razdoblja)</summary><div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Mjesec</th><th scope="col">Članarine</th><th scope="col">Plaćene</th><th scope="col">Novi</th><th scope="col">Odlasci</th><th scope="col">Novi još aktivni</th><th scope="col">Prosj. plaćenih dana novih</th></tr></thead><tbody>${allMonths.slice().reverse().map(m => `<tr><th scope="row">${m.month.slice(5)}/${m.month.slice(0,4)}</th><td>${m.memberships}</td><td>${m.paid}</td><td>${m.newClients}</td><td>${m.departures}</td><td>${m.newClientsActive}</td><td>${m.newClientsAvgDays}</td></tr>`).join('')}</tbody></table></div></details></section>
   <section class="panel padded"><h2>Status klijenata</h2><p class="muted">Trenutno stanje svih računa</p>${statisticsDonut([['Aktivni (plaćeno)',clients.active,'#376d59'],['Čeka uplatu',clients.unpaid,'#c38d51'],['Bez aktivne članarine',clients.inactive,'#c9b9a2'],['Blokirani',clients.blocked,'#a85e56'],['Arhivirani',clients.archived,'#77808a']])}</section></div>
@@ -595,7 +604,7 @@ function formDialog(title, key, content, submit = 'Spremi', tone = 'primary') {
   show(title,`<form data-action="${key}" class="form-stack">${content}<p class="form-error" role="alert" hidden></p><div class="dialog-actions">${action('Natrag','close','secondary')}<button class="btn ${tone}">${submit}</button></div></form>`);
 }
 function offerWhatsAppConsent() {
-  if (staff() || !data.user.whatsappConsentNeeded) return;
+  if (firebaseHosted || staff() || !data.user.whatsappConsentNeeded) return;
   show('WhatsApp obavijesti',`<form data-action="whatsapp-preference" class="form-stack">
     <p>Želite li primati WhatsApp obavijest kada se oslobodi mjesto na terminu koji pratite?</p>
     <p>Obavijesti se šalju na <strong>${escape(data.user.phone)}</strong>. Postavku možete promijeniti u profilu.</p>
@@ -738,6 +747,20 @@ async function command(button) {
   if (button.dataset.day) day = button.dataset.day;
   const currentBooking = data?.bookings.find(b => b.id === value);
   switch (key) {
+    case 'export-statistics': {
+      try {
+        const {bytes,day} = await api('statistics.xlsx');
+        const file = new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        link.download = `statistika-${day}.xlsx`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href),1000);
+      } catch (error) {
+        say(error.message,true);
+      }
+      return;
+    }
     case 'view':
       person = '';
       if (value === 'stats' && !admin()) return;

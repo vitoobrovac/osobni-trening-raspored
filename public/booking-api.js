@@ -5,7 +5,7 @@ import { id, shift, monday, visibleWeek, monthEnd, min, hhmm, validDay, validTim
 import { whatsappPhone, whatsappOptedIn } from './domain.js';
 import { studioStatistics } from './statistics.js';
 
-const safeUser = ({ password, authVersion, whatsappConsent, whatsappDeclined, ...user }) => user;
+const safeUser = ({ password, passwordEncoding, authVersion, whatsappConsent, whatsappDeclined, ...user }) => user;
 const clientUser = ({ recurring, deletionRequest, referralSource, referralDetail, departureReason, departureDetail, departures, joinedAt, ...user }) => ({
   ...safeUser(user), whatsappOptedIn:whatsappOptedIn(user),
   whatsappConsentNeeded: Boolean(whatsappPhone(user.phone) && !user.whatsappDeclined && !whatsappOptedIn(user))
@@ -302,6 +302,7 @@ export function mutate(db, user, action, body, now) {
       if (!existing || (body.password !== undefined && body.password !== '')) {
         if (typeof body.password !== 'string' || !body.password.length) fail('Unesite lozinku.');
         account.password = body.password;
+        account.passwordEncoding = 'plain';
         account.authVersion = (account.authVersion || 0) + 1;
       }
       if (role === 'client') {

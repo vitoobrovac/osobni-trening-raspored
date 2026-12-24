@@ -52,12 +52,12 @@ Za slanje verificirajte domenu pošiljatelja u Resendu i postavite serversku taj
 
 ## Firestore i hosting
 
-Firebase Hosting poslužuje statičko sučelje, a zahtjevi `/api/**` idu na Cloud Run poslužitelj `forma-raspored` u regiji `europe-west1`. Poslužitelj provjerava ovlasti i provodi transakcije u `forma/studio`. Firestore pravila zabranjuju izravni pristup iz preglednika. Sesije na Cloud Runu spremaju se u privatnu Firestore kolekciju.
+Firebase Hosting na planu Spark poslužuje web-aplikaciju iz mape `public`. Preglednik izravno čita i upisuje podatke u `forma/studio`. Pravila dopuštaju javno čitanje i zapisivanje podataka u toj putanji, uključujući lozinke. Stariji račun prelazi na obično polje s lozinkom nakon prve uspješne prijave.
 
-Prije objave nove verzije uspostavite Cloud Run servis iz priloženog Dockerfilea, s dozvolom za Firestore i nazivom/regijom iz `firebase.json`. Za automatske obavijesti i kad nitko ne koristi aplikaciju potreban je najmanje jedan stalno aktivan primjerak s dodijeljenim procesorom izvan HTTP zahtjeva. Cloud Run usluga mora biti dostupna Firebase Hostingu; aplikacija sama provjerava prijavu na svakom API zahtjevu.
+Obavijesti u aplikaciji obrađuju se pri korištenju rasporeda. Automatski WhatsApp i pozdravni e-mail dostupni su kada je pokrenut lokalni poslužitelj s konfiguriranim pružateljima usluga.
 
 ```powershell
-gcloud run deploy forma-raspored --source . --region europe-west1 --project osobni-trening-raspored --allow-unauthenticated --min-instances 1 --no-cpu-throttling --set-env-vars FORMA_FIRESTORE_PROJECT=osobni-trening-raspored
+firebase deploy --only firestore:rules,hosting --project osobni-trening-raspored
 ```
 
 Migracija postojeće baze čuva datume članarina i postojeće uplate. Dodaje polje za pauze, a članarine bez evidentirane potvrde označava kao neplaćene. Prvo provjerite broj zapisa, pa primijenite migraciju.
@@ -65,7 +65,6 @@ Migracija postojeće baze čuva datume članarina i postojeće uplate. Dodaje po
 ```powershell
 node scripts/migrate-memberships.js osobni-trening-raspored
 node scripts/migrate-memberships.js osobni-trening-raspored --apply
-firebase deploy --only firestore:rules,hosting --project osobni-trening-raspored
 ```
 
 Za prazni projekt koristi se `yarn cloud:bootstrap PROJEKT` uz varijable `FORMA_ADMIN_USERNAME` i `FORMA_ADMIN_PASSWORD`.
