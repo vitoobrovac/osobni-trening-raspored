@@ -23,23 +23,29 @@ const staticTypes = {
 };
 
 export async function startServer({ firestore, store, projectId = process.env.FORMA_FIRESTORE_PROJECT || 'osobni-trening-raspored' } = {}) {
+  const cloudRun = Boolean(process.env.K_SERVICE);
+  const renderUrl = process.env.RENDER_EXTERNAL_URL;
+  const hosted = cloudRun || Boolean(renderUrl);
   if (!store && !firestore) {
     const { Firestore } = await import('@google-cloud/firestore');
     const localKey = resolve(process.env.FORMA_DATA_DIR || 'data','service-account.json');
-    const useLocalKey = !process.env.K_SERVICE && !process.env.FIRESTORE_EMULATOR_HOST &&
+    const useLocalKey = !hosted && !process.env.FIRESTORE_EMULATOR_HOST &&
       !process.env.GOOGLE_APPLICATION_CREDENTIALS && existsSync(localKey);
     firestore = new Firestore({projectId,...(useLocalKey ? {keyFilename:localKey} : {})});
   }
   store ||= firestoreStore(firestore,'studio');
   if (firestore) await store.checkConnection();
-  const publicUrl = process.env.FORMA_PUBLIC_URL && new URL(process.env.FORMA_PUBLIC_URL);
-  const cloud = Boolean(process.env.K_SERVICE);
-  const sessions = cloud && firestore ? firestoreSessions(firestore) : localSessions(resolve(process.env.FORMA_DATA_DIR || 'data',`sessions-${projectId}.json`));
-  const origins = cloud ? [`https://${projectId}.web.app`,`https://${projectId}.firebaseapp.com`,...(publicUrl ? [publicUrl.origin] : [])] : publicUrl ? [publicUrl.origin] : undefined;
+  const publicUrl = process.env.FORMA_PUBLIC_URL || renderUrl;
+  const sessions = hosted && firestore ? firestoreSessions(firestore) : localSessions(resolve(process.env.FORMA_DATA_DIR || 'data',`sessions-${projectId}.json`));
+  const origins = cloudRun ? [`https://${projectId}.web.app`, `https://${projectId}.firebaseapp.com`] : [];
+  for (const url of new Set([publicUrl, renderUrl])) {
+    if (url) origins.push(new URL(url).origin);
+  }
   const whatsapp = whatsappNotifications(process.env.FORMA_COSEND_API_KEY);
   const sendWelcomeEmail = welcomeEmail({apiKey:process.env.FORMA_RESEND_API_KEY,
-    from:process.env.FORMA_WELCOME_EMAIL_FROM,appUrl:process.env.FORMA_APP_URL});
-  const api = apiHandler({store,sessions,secure:cloud || publicUrl?.protocol === 'https:',origins,whatsapp,sendWelcomeEmail});
+    from:process.env.FORMA_WELCOME_EMAIL_FROM,appUrl:process.env.FORMA_APP_URL || (renderUrl ? publicUrl : undefined)});
+  const api = apiHandler({store,sessions,secure:hosted || Boolean(publicUrl && new URL(publicUrl).protocol === 'https:'),
+    origins:origins.length ? origins : undefined,whatsapp,sendWelcomeEmail});
   const server = createServer((req,res) => {
     const path = new URL(req.url,'http://localhost').pathname;
     const item = Object.hasOwn(staticTypes,path) && staticTypes[path];
